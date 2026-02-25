@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Oru Payanam - Advanced Bus Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap');
+        
+        :root {
+            --primary: #0F172A; 
+            --accent: #22D3EE;  
+            --action: #F43F5E;  
+            --bg-light: #F8FAFC;
+            --card-bg: #FFFFFF;
+            --text-main: #1E293B;
+            --text-muted: #64748B;
+            --input-bg: #F1F5F9;
+        }
+
+        .dark-mode {
+            --primary: #020617;
+            --accent: #22D3EE;
+            --action: #FB7185;
+            --bg-light: #0F172A;
+            --card-bg: #1E293B;
+            --text-main: #F1F5F9;
+            --text-muted: #94A3B8;
+            --input-bg: #334155;
+        }
+
+        .font-small { font-size: 0.85rem !important; }
+        .font-medium { font-size: 1rem !important; }
+        .font-large { font-size: 1.15rem !important; }
+
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            background-color: #E2E8F0; 
+            transition: all 0.3s ease;
+            -webkit-tap-highlight-color: transparent; 
+        }
+
+        .app-container {
+            background-color: var(--bg-light);
+            color: var(--text-main);
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            transition: background-color 0.3s ease;
+        }
+
+        #map { height: 100%; width: 100%; z-index: 1; border-radius: 2rem; filter: grayscale(0.2) contrast(1.1); }
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: var(--text-muted); border-radius: 10px; }
+        
+        .pulse { width: 24px; height: 24px; border: 6px solid var(--accent); border-radius: 50%; position: absolute; animation: pulsate 1.8s infinite; opacity: 0; }
+        @keyframes pulsate { 0% { transform: scale(0.1, 0.1); opacity: 0.0; } 50% { opacity: 1.0; } 100% { transform: scale(1.4, 1.4); opacity: 0.0; } }
+        
+        .btn-primary { background-color: var(--primary); color: white; transition: all 0.2s; border: 1px solid rgba(255,255,255,0.1); }
+        .btn-primary:active { transform: scale(0.95); opacity: 0.9; }
+        
+        .btn-accent { background-color: var(--accent); color: var(--primary); font-weight: 800; }
+        
+        .header-gradient { background: var(--primary); }
+        
+        .switch { position: relative; display: inline-block; width: 34px; height: 20px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: var(--text-muted); transition: .4s; border-radius: 20px; }
+        .slider:before { position: absolute; content: ""; height: 14px; width: 14px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: var(--accent); }
+        input:checked + .slider:before { transform: translateX(14px); }
+
+        .input-field { background-color: var(--input-bg); border: 2px solid transparent; padding: 1rem; border-radius: 1.25rem; outline: none; color: var(--text-main); width: 100%; font-weight: 600; }
+        .input-field:focus { border-color: var(--accent); background-color: var(--card-bg); }
+
+        .suggestion-item { padding: 1rem; cursor: pointer; border-bottom: 1px solid rgba(0,0,0,0.05); color: var(--text-main); background-color: var(--card-bg); font-weight: 600; text-align: left; }
+        .suggestion-item:hover { background-color: var(--input-bg); }
+
+        .lang-card { background-color: var(--card-bg); padding: 1.5rem; border-radius: 1.5rem; cursor: pointer; text-align: center; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); font-weight: 800; border: 2px solid transparent; transition: all 0.2s; color: var(--text-main); }
+        .lang-card:active { border-color: var(--accent); transform: scale(0.95); }
+        
+        .fade-in { animation: fadeIn 0.3s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .logo-header { height: 40px; width: auto; border-radius: 10px; border: 1.5px solid rgba(255,255,255,0.2); }
+
+        /* Timeline Styles */
+        .timeline-item { position: relative; padding-left: 2rem; padding-bottom: 1.5rem; }
+        .timeline-item::before { content: ''; position: absolute; left: 0.45rem; top: 0.5rem; bottom: 0; width: 2px; background: var(--input-bg); }
+        .timeline-item:last-child::before { display: none; }
+        .timeline-dot { position: absolute; left: 0; top: 0.5rem; width: 1rem; height: 1rem; border-radius: 50%; background: var(--text-muted); border: 2px solid white; }
+        .timeline-active .timeline-dot { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+
+        @media (min-width: 768px) {
+            #main-frame { height: 850px; margin-top: 1rem; margin-bottom: 1rem; border-radius: 3.5rem; border: 12px solid #0f172a; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); }
+        }
+    </style>
+</head>
+<body class="antialiased flex items-center justify-center min-h-screen overflow-x-hidden">
+    <!-- Responsive Phone Frame -->
+    <div id="main-frame" class="w-full max-w-md bg-slate-950 rounded-none md:rounded-[3.5rem] h-screen md:h-[820px] overflow-hidden relative flex flex-col transition-all duration-300">
+        <!-- Status Notch -->
+        <div class="h-8 bg-slate-950 hidden md:flex justify-center items-center shrink-0">
+            <div class="w-24 h-5 bg-slate-900 rounded-b-2xl border-x border-b border-slate-800/50"></div>
+        </div>
+        
+        <div id="app-content" class="app-container overflow-hidden relative font-medium"></div>
+
+        <!-- Navigation Bar -->
+        <div id="bottom-nav" class="hidden h-20 border-t border-slate-100/10 flex justify-around items-center px-6 shrink-0 z-[2000] transition-colors duration-300 shadow-[0_-10px_20px_rgba(0,0,0,0.05)]" style="background-color: var(--card-bg);">
+            <button onclick="setView('home')" id="nav-home" class="flex flex-col items-center outline-none group">
+                <span class="text-2xl mb-1 transition-transform group-active:scale-110">🏠</span><span id="label-home" class="text-[10px] font-extrabold uppercase tracking-tight">Home</span>
+            </button>
+            <button onclick="setView('results', true)" id="nav-nearby" class="flex flex-col items-center outline-none group">
+                <span class="text-2xl mb-1 transition-transform group-active:scale-110">🚍</span><span id="label-nearby" class="text-[10px] font-extrabold uppercase tracking-tight">Nearby</span>
+            </button>
+            <button onclick="setView('profile')" id="nav-profile" class="flex flex-col items-center outline-none group">
+                <span class="text-2xl mb-1 transition-transform group-active:scale-110">👤</span><span id="label-profile" class="text-[10px] font-extrabold uppercase tracking-tight">Profile</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA & STATE ---
+        let currentView = 'lang-select'; 
+        let lang = 'ta'; 
+        let startStop = "";
+        let endStop = "";
+        let selectedBus = null;
+        let map = null;
+
+        const logoPath = "ChatGPT Image Feb 24, 2026, 02_14_23 PM.jpg";
+
+        let user = { 
+            name: "Arun Kumar", searches: 12, points: 150,
+            memberType: "Active Explorer", notifications: true, darkMode: false, 
+            fontSize: 'medium', dataSaver: false,
+            favorites: [
+                { from: "Nagercoil", to: "Marthandam" },
+                { from: "Egmore", to: "Tambaram" }
+            ]
+        };
+
+        const routesDataMaster = [
+            ['Nagercoil', 'Azhagiyamandapam', 'Thuckalay', 'Chirayankuzhi', 'Marthandam'],
+            ['Egmore', 'Chetpet', 'Nungambakkam', 'Kodambakkam', 'Mambalam', 'Saidapet', 'Guindy', 'St Thomas Mount', 'Pallavaram', 'Chromepet', 'Tambaram'],
+            ['Gandhipuram', 'Saibaba Colony', 'Ukkadam', 'Podanur', 'Sundarapuram', 'Eachanari']
+        ];
+
+        const busesDataMaster = [
+            { id: 1, route: 'L-7', type: 'Ordinary', eta: '3m', seats: 12, fare: '₹12', occupancy: 35 }, 
+            { id: 2, route: 'EXP-12', type: 'Express', eta: '12m', seats: 5, fare: '₹22', occupancy: 75 },
+            { id: 3, route: 'AC-1', type: 'AC Deluxe', eta: '18m', seats: 28, fare: '₹45', occupancy: 20 }
+        ];
+
+        const t = {
+            en: {
+                langPrompt: "Select Language", login: "Welcome Back", signin: "Log In", signup: "Sign Up", google: "Google Login", guest: "Guest Mode", title: "Oru Payanam", sub: "Live TN Local Network",
+                search: "Find My Bus", from: "Starting Point", to: "Destination", alertText: "Next bus at 9:30 AM, 3 seats free.", nearbyHub: "Nearby Hub", walk: "min walk", profile: "Profile", logout: "Logout",
+                history: "Search History", settings: "Settings", back: "Back", home: "Home", nearby: "Nearby",
+                namePh: "Full Name", phonePh: "Mobile", pinPh: "PIN", darkMode: "Dark Mode", security: "Security & PIN", support: "Support", editProfile: "Edit Profile",
+                weather: "Sunny 32°C", notifications: "Push Notifications", dataSaver: "Data Saver Mode", fontSize: "App Text Size", small: "S", medium: "M", large: "L",
+                searchesLabel: "Searches", pointsLabel: "Rewards", boardingBtn: "I'm Boarding", boardedMsg: "Trip tracking active!",
+                favorites: "Favorites", sos: "SOS Emergency", stops: "Route Stops"
+            },
+            ta: {
+                langPrompt: "மொழியைத் தேர்ந்தெடுக்கவும்", login: "மீண்டும் வருக", signin: "உள்நுழை", signup: "பதிவு செய்க", google: "Google உள்நுழைவு", guest: "விருந்தினர்", title: "ஒரு பயணம்", sub: "நேரடி உள்ளூர் நெட்வொர்க்",
+                search: "பஸ்ஸை தேடு", from: "கிளம்பும் இடம்", to: "சேரும் இடம்", alertText: "அடுத்த பஸ் 9:30-க்கு, 3 சீட்கள் காலியாக உள்ளது.", nearbyHub: "அருகிலுள்ள மையம்", walk: "நிமிட நடை", profile: "சுயவிவரம்", logout: "வெளியேறு",
+                history: "தேடல் வரலாறு", settings: "அமைப்புகள்", back: "பின்னால்", home: "முகப்பு", nearby: "அருகில்",
+                namePh: "முழு பெயர்", phonePh: "கைபேசி", pinPh: "PIN", darkMode: "டார்க் மோட்", security: "பாதுகாப்பு", support: "உதவி", editProfile: "சுயவிவரம் மாற்று",
+                weather: "வெயில் 32°C", notifications: "அறிவிப்புகள்", dataSaver: "டேட்டா சேவர் மோட்", fontSize: "எழுத்து அளவு", small: "சிறிய", medium: "சாதாரண", large: "பெரிய",
+                searchesLabel: "தேடல்கள்", pointsLabel: "மதிப்பெண்", boardingBtn: "பயணத்தை தொடங்கு", boardedMsg: "பயணம் பதிவாகிறது!",
+                favorites: "பிடித்தவை", sos: "அவசர உதவி (SOS)", stops: "பஸ் நிறுத்தங்கள்"
+            }
+        };
+
+        window.selectBus = function(bus) { selectedBus = bus; setView('live'); };
+
+        function render() {
+            const container = document.getElementById('app-content');
+            const nav = document.getElementById('bottom-nav');
+            const frame = document.getElementById('main-frame');
+            container.innerHTML = '';
+            const c = t[lang];
+
+            if (user.darkMode) frame.classList.add('dark-mode'); else frame.classList.remove('dark-mode');
+            container.classList.remove('font-small', 'font-medium', 'font-large');
+            container.classList.add(`font-${user.fontSize}`);
+
+            if (['lang-select', 'login', 'signup'].includes(currentView)) nav.classList.add('hidden'); else nav.classList.remove('hidden');
+
+            document.getElementById('label-home').innerText = c.home;
+            document.getElementById('label-nearby').innerText = c.nearby;
+            document.getElementById('label-profile').innerText = c.profile;
+
+            ['home', 'nearby', 'profile'].forEach(id => {
+                const el = document.getElementById(`nav-${id}`);
+                if (el) el.className = (currentView.startsWith(id) || (id==='nearby' && currentView==='results')) ? `flex flex-col items-center text-[#22D3EE] outline-none` : `flex flex-col items-center text-[#64748B] outline-none`;
+            });
+
+            if (currentView === 'lang-select') renderLangSelect(container);
+            else if (currentView === 'login') renderLogin(container, c);
+            else if (currentView === 'signup') renderSignUp(container, c);
+            else if (currentView === 'home') renderHome(container, c);
+            else if (currentView === 'results') renderResults(container, c);
+            else if (currentView === 'live') renderLive(container, c);
+            else if (currentView === 'profile') renderProfile(container, c);
+            else if (currentView === 'profile-settings') renderSettings(container, c);
+            else if (currentView === 'profile-history') renderHistory(container, c);
+        }
+
+        function renderLangSelect(container) {
+            container.innerHTML = `<div class="flex-1 flex flex-col p-10 justify-center fade-in text-center"><div class="mb-14"><div class="w-32 h-32 mx-auto mb-8 relative"><img src="${logoPath}" alt="Logo" class="w-full h-full rounded-[2rem] shadow-2xl relative z-10" onerror="this.src='https://placehold.co/200x200?text=Logo'"><div class="absolute inset-0 bg-cyan-400 blur-2xl opacity-20 animate-pulse"></div></div><h2 class="text-3xl font-black mb-2" style="color: var(--text-main)">Oru Payanam</h2><p class="text-slate-400 font-bold text-[10px] uppercase tracking-[0.2em]">Select Language</p></div><div class="space-y-4"><div onclick="pickLang('en')" class="lang-card shadow-xl"><p>English</p></div><div onclick="pickLang('ta')" class="lang-card shadow-xl"><p>தமிழ் (Tamil)</p></div></div></div>`;
+        }
+
+        function pickLang(l) { lang = l; if(currentView === 'lang-select') currentView = 'login'; render(); }
+
+        function renderLogin(container, c) {
+            container.innerHTML = `<div class="flex-1 flex flex-col p-10 justify-center fade-in text-center" style="background-color: var(--bg-light);"><div class="mb-10 text-left"><h2 class="text-4xl font-black mb-2" style="color: var(--primary);">${c.login}</h2><p class="text-slate-400 text-xs font-bold uppercase tracking-widest">${c.sub}</p></div><div class="space-y-4 mb-8 text-left"><div><p class="text-[10px] font-black text-slate-400 mb-2 ml-1">Mobile</p><input type="text" value="+91 98765 43210" class="w-full input-field"></div><div><p class="text-[10px] font-black text-slate-400 mb-2 ml-1">PIN</p><input type="password" value="123456" class="w-full input-field"></div></div><button onclick="doLogin(false)" class="w-full btn-primary font-black py-5 rounded-[1.5rem] shadow-2xl active:scale-95 text-lg mb-6">${c.signin}</button><div class="space-y-4"><button onclick="doGoogleLogin()" class="w-full bg-white border border-slate-200 text-slate-700 font-bold py-4 rounded-[1.5rem] flex items-center justify-center gap-3 active:scale-95 shadow-sm"><img src="https://www.gstatic.com/images/branding/product/1x/gsa_512dp.png" class="w-5 h-5"> Google</button><div class="flex justify-between items-center px-2"><button onclick="setView('signup')" class="text-xs font-bold text-cyan-500 hover:underline">New Account</button><button onclick="doLogin(true)" class="text-xs font-bold text-slate-400 uppercase tracking-tighter">${c.guest}</button></div></div></div>`;
+        }
+
+        function renderSignUp(container, c) {
+            container.innerHTML = `<div class="flex-1 flex flex-col p-10 justify-center fade-in"><div class="mb-10 text-left"><h2 class="text-4xl font-black mb-2" style="color: var(--primary);">${c.signup}</h2><p class="text-slate-400 text-xs font-bold uppercase tracking-widest">Join our network</p></div><div class="space-y-4 mb-8 text-left"><input type="text" id="reg-name" placeholder="${c.namePh}" class="w-full input-field"><input type="text" placeholder="${c.phonePh}" class="w-full input-field"><input type="password" placeholder="6 Digit PIN" class="w-full input-field"></div><button onclick="handleRegister()" class="w-full btn-primary font-black py-5 rounded-[1.5rem] shadow-2xl active:scale-95 text-lg mb-6">${c.signup}</button><button onclick="setView('login')" class="w-full text-xs font-black text-slate-400 text-center uppercase tracking-widest">Login Instead</button></div>`;
+        }
+
+        function renderHome(container, c) {
+            container.innerHTML = `
+                <div class="p-10 header-gradient text-white rounded-b-[4rem] shadow-2xl shrink-0 fade-in relative overflow-hidden">
+                    <div class="flex justify-between items-center mb-8 relative z-10">
+                        <div class="flex items-center gap-4"><img src="${logoPath}" class="logo-header bg-white" onerror="this.style.display='none'"><div><h2 class="text-xl font-black">${c.title}</h2><p class="text-[9px] text-cyan-300 font-bold uppercase tracking-widest">Tamil Nadu</p></div></div>
+                        <div class="bg-white/10 backdrop-blur-md px-4 py-2 rounded-2xl text-[10px] font-black flex items-center gap-2 border border-white/10">☀️ ${c.weather}</div>
+                    </div>
+                    <div class="space-y-4 text-left relative z-10">
+                        <div class="relative"><div class="bg-white/10 backdrop-blur-md p-5 rounded-[1.5rem] border border-white/10 flex items-center gap-4"><span>📍</span><input type="text" id="input-from" value="${startStop}" oninput="showSuggest('from')" onfocus="showSuggest('from')" class="bg-transparent outline-none font-bold text-white placeholder-slate-400 w-full" placeholder="${c.from}"></div><div id="suggest-from" class="hidden absolute top-full left-0 right-0 bg-white rounded-2xl shadow-2xl mt-2 z-[3000] overflow-hidden text-slate-800 border border-slate-100"></div></div>
+                        <div class="relative"><div class="bg-white/10 backdrop-blur-md p-5 rounded-[1.5rem] border border-white/10 flex items-center gap-4"><span>🚩</span><input type="text" id="input-to" value="${endStop}" oninput="showSuggest('to')" onfocus="showSuggest('to')" class="bg-transparent outline-none font-bold text-white placeholder-slate-400 w-full" placeholder="${c.to}"></div><div id="suggest-to" class="hidden absolute top-full left-0 right-0 bg-white rounded-2xl shadow-2xl mt-2 z-[3000] overflow-hidden text-slate-800 border border-slate-100"></div></div>
+                        <button onclick="performSearch()" class="w-full btn-accent py-5 rounded-[1.5rem] active:scale-95 uppercase text-xs tracking-widest mt-2">Search Network</button>
+                    </div>
+                </div>
+                <div class="p-8 flex-1 overflow-y-auto custom-scrollbar space-y-6">
+                    <!-- Favorite Routes Feature -->
+                    <div>
+                        <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 ml-1">${c.favorites}</p>
+                        <div class="flex gap-3 overflow-x-auto pb-2 no-scrollbar">
+                            ${user.favorites.map(fav => `
+                                <div onclick="useFav('${fav.from}', '${fav.to}')" class="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm shrink-0 min-w-[140px] text-left cursor-pointer active:scale-95 transition-transform" style="background-color: var(--card-bg);">
+                                    <p class="text-[9px] font-black text-cyan-500 uppercase">${fav.from}</p>
+                                    <p class="text-[8px] text-slate-400 font-bold my-1">to</p>
+                                    <p class="text-xs font-black text-slate-800 truncate" style="color: var(--text-main)">${fav.to}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <div class="p-6 rounded-[2rem] border-2 border-slate-100 flex gap-5 shadow-sm text-left relative overflow-hidden" style="background-color: var(--card-bg);">
+                        <div class="absolute left-0 top-0 bottom-0 w-2 bg-rose-500"></div><div class="text-2xl pt-1">📢</div>
+                        <div><p class="text-[10px] font-black text-rose-500 uppercase mb-1 tracking-widest">LIVE ALERT</p><p class="text-sm font-bold opacity-90" style="color: var(--text-main)">${c.alertText}</p></div>
+                    </div>
+                </div>`;
+        }
+
+        function useFav(f, t) { startStop=f; endStop=t; performSearch(); }
+
+        function renderResults(container, c, nearby = false) {
+            let title = nearby ? c.nearbyHub : `${startStop} ➝ ${endStop}`;
+            container.innerHTML = `
+                <div class="px-8 py-6 bg-white border-b border-slate-100 flex items-center gap-5 sticky top-0 z-20 shrink-0 shadow-sm" style="background-color: var(--card-bg);">
+                    <button onclick="setView('home')" class="w-10 h-10 bg-slate-100 rounded-xl flex items-center justify-center">🔙</button>
+                    <div class="overflow-hidden text-left"><h3 class="font-black text-base truncate" style="color: var(--text-main);">${title}</h3><p class="text-[9px] font-bold text-cyan-500 uppercase">Available Routes</p></div>
+                </div>
+                <div class="p-6 space-y-5 overflow-y-auto flex-1 custom-scrollbar pb-24 text-left">
+                    ${busesDataMaster.map(bus => `
+                        <div onclick='window.selectBus(${JSON.stringify(bus)})' class="p-6 rounded-[2.5rem] shadow-xl active:scale-95 transition-all cursor-pointer relative overflow-hidden" style="background-color: var(--card-bg); border: 2px solid var(--input-bg);">
+                            <div class="flex justify-between items-start mb-5"><div class="flex items-center"><div class="bg-slate-900 text-white px-4 py-2 rounded-2xl flex flex-col items-center justify-center font-black text-center text-xs shadow-lg"><span class="text-[8px] opacity-60">BUS</span>${bus.route}</div><div class="ml-5"><p class="text-[10px] font-black text-cyan-500 uppercase tracking-widest mb-1">${bus.type}</p><p class="text-sm font-black" style="color: var(--text-main);">${bus.fare}</p></div></div><div class="text-right"><p class="text-2xl font-black" style="color: var(--text-main);">${bus.eta}</p><p class="text-[9px] text-slate-400 font-black uppercase tracking-widest">ETA</p></div></div>
+                            <div class="flex justify-between items-center pt-4 border-t border-slate-100"><div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full ${bus.occupancy<40?'bg-emerald-400 shadow-[0_0_10px_#34d399]':'bg-amber-400 shadow-[0_0_10px_#fbbf24]'}"></div><span class="text-[9px] font-black text-slate-400 uppercase tracking-widest">${bus.seats} Free</span></div><span class="text-[10px] font-black text-white bg-slate-900 px-5 py-2 rounded-full uppercase tracking-tighter">Live Track</span></div>
+                        </div>`).join('')}
+                </div>`;
+        }
+
+        function renderLive(container, c) {
+            // Simulated stops for the timeline
+            const simulatedStops = routesDataMaster.find(r => r.includes(startStop)) || ['Starting Stop', 'Hub 1', 'Main Center', 'Final Stop'];
+            
+            container.innerHTML = `
+                <div class="p-8 bg-slate-950 flex items-center justify-between text-white z-50 shrink-0">
+                    <button onclick="setView('results')" class="w-10 h-10 bg-white/10 rounded-xl flex items-center justify-center">🔙</button>
+                    <div class="text-center px-4 flex-1 truncate"><h2 class="font-black text-lg text-cyan-400 leading-none">Bus ${selectedBus.route}</h2><p class="text-[8px] uppercase tracking-widest font-bold text-slate-500 mt-1">Live Tracker</p></div>
+                    <button onclick="triggerSOS()" class="w-10 h-10 bg-rose-500/20 text-rose-500 rounded-xl flex items-center justify-center text-xs font-black shadow-lg animate-pulse">SOS</button>
+                </div>
+                <div class="h-64 bg-slate-900 relative shrink-0"><div id="map" class="h-full w-full"></div></div>
+                
+                <div class="flex-1 overflow-y-auto p-10 bg-white rounded-t-[4rem] shadow-2xl z-50 text-left custom-scrollbar pb-32" style="background-color: var(--card-bg);">
+                    <div class="flex justify-between items-end mb-8">
+                        <div><p class="text-[10px] font-black text-slate-400 uppercase mb-2 tracking-widest">Arriving in</p><h4 class="text-4xl font-black" style="color: var(--text-main);">${selectedBus.eta}</h4></div>
+                        <div class="text-amber-400 flex gap-1 text-sm bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-100">★ ★ ★ ★ ☆</div>
+                    </div>
+                    
+                    <!-- Route Timeline Feature -->
+                    <div class="mb-10">
+                        <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-6">${c.stops}</p>
+                        <div class="space-y-0">
+                            ${simulatedStops.map((stop, i) => `
+                                <div class="timeline-item ${i === 1 ? 'timeline-active' : ''}">
+                                    <div class="timeline-dot"></div>
+                                    <p class="text-xs font-bold ${i === 1 ? 'text-cyan-500' : 'text-slate-400'}">${stop} ${i === 1 ? ' (Current)' : ''}</p>
+                                    ${i === 1 ? `<p class="text-[8px] font-black text-emerald-400 uppercase tracking-tighter mt-1">Bus is here</p>` : ''}
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <button id="board-btn" onclick="handleBoarding()" class="w-full btn-primary font-black py-5 rounded-[2rem] active:scale-95 uppercase tracking-widest text-xs shadow-2xl mb-4">${c.boardingBtn}</button>
+                </div>`;
+            setTimeout(initLiveMap, 300);
+        }
+
+        function triggerSOS() {
+            const msg = lang === 'ta' ? "SOS Alert anupappattathu! Ungal location share seiyappattathu." : "SOS Alert Sent! Your location has been shared with emergency contacts.";
+            const actionPanel = document.getElementById('app-content');
+            const toast = document.createElement('div');
+            toast.className = "fixed top-20 left-10 right-10 bg-rose-500 text-white p-6 rounded-3xl shadow-2xl z-[5000] font-black text-xs text-center fade-in";
+            toast.innerHTML = `⚠️ ${msg}`;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 4000);
+        }
+
+        function handleBoarding() {
+            const c = t[lang];
+            const btn = document.getElementById('board-btn');
+            btn.innerHTML = `✅ ${c.boardedMsg}`;
+            btn.classList.replace('btn-primary', 'bg-emerald-500');
+            btn.classList.add('text-white');
+            user.searches += 1;
+            user.points += 20;
+        }
+
+        function renderProfile(container, c) {
+            container.innerHTML = `
+                <div class="p-10 bg-slate-950 text-white rounded-b-[4.5rem] shadow-2xl shrink-0 fade-in relative overflow-hidden">
+                    <div class="flex items-center gap-8 mt-10 text-left relative z-10">
+                        <div class="w-24 h-24 bg-cyan-400 rounded-[2.5rem] flex items-center justify-center text-4xl font-black text-slate-900">${user.name.charAt(0)}</div>
+                        <div><h2 class="text-3xl font-black leading-tight">${user.name}</h2><div class="inline-block bg-white/10 px-4 py-1.5 rounded-full text-[9px] font-black text-cyan-400 uppercase tracking-widest mt-2 border border-white/10">${user.memberType}</div></div>
+                    </div>
+                </div>
+                <div class="p-8 flex-1 overflow-y-auto custom-scrollbar space-y-5 fade-in pb-10 text-left">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="p-6 rounded-[2rem] border-2 border-slate-100 shadow-sm" style="background-color: var(--card-bg);"><p class="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">${c.searchesLabel}</p><p class="text-2xl font-black" style="color: var(--text-main)">${user.searches}</p></div>
+                        <div class="p-6 rounded-[2.5rem] border-2 border-slate-100 shadow-sm" style="background-color: var(--card-bg);"><p class="text-[9px] font-black text-cyan-500 uppercase tracking-widest mb-1">${c.pointsLabel}</p><p class="text-2xl font-black text-cyan-500">${user.points} pts</p></div>
+                    </div>
+                    <div class="rounded-[2.5rem] border-2 border-slate-100 overflow-hidden shadow-xl text-sm font-bold" style="background-color: var(--card-bg);">
+                        <div class="p-5 border-b border-slate-50 flex items-center justify-between active:bg-slate-50"><span>✏️ ${c.editProfile}</span><span>›</span></div>
+                        <div onclick="setView('profile-history')" class="p-5 border-b border-slate-50 flex items-center justify-between active:bg-slate-50 cursor-pointer"><span>🕒 ${c.history}</span><span>›</span></div>
+                        <div onclick="setView('profile-settings')" class="p-5 border-b border-slate-50 flex items-center justify-between cursor-pointer active:bg-slate-50"><span>⚙️ ${c.settings}</span><span>›</span></div>
+                        <div class="p-5 flex items-center justify-between active:bg-slate-50"><span>📞 ${c.support}</span><span>›</span></div>
+                    </div>
+                    <button onclick="doLogout()" class="w-full bg-rose-50 text-rose-500 font-black py-5 rounded-[2rem] active:scale-95 text-xs uppercase tracking-widest mt-4">${c.logout}</button>
+                </div>`;
+        }
+
+        function renderSettings(container, c) {
+            container.innerHTML = `
+                <div class="px-8 py-6 border-b border-slate-100 flex items-center gap-5 sticky top-0 z-20 shadow-sm" style="background-color: var(--card-bg);">
+                    <button onclick="setView('profile')" class="w-10 h-10 bg-slate-100 rounded-xl flex items-center justify-center">🔙</button>
+                    <h3 class="font-black text-lg" style="color: var(--text-main);">${c.settings}</h3>
+                </div>
+                <div class="p-8 flex-1 space-y-5 overflow-y-auto text-sm font-bold pb-24 text-left">
+                    <div class="flex justify-between items-center p-6 bg-white border-2 border-slate-50 rounded-[2rem] shadow-sm" style="background-color: var(--card-bg);">
+                        <div class="flex items-center gap-4"><span>🌙</span><p style="color: var(--text-main);">${c.darkMode}</p></div>
+                        <label class="switch"><input type="checkbox" id="dark-toggle" ${user.darkMode?'checked':''} onchange="toggleSetting('darkMode')"><span class="slider"></span></label>
+                    </div>
+                    <div class="flex justify-between items-center p-6 bg-white border-2 border-slate-50 rounded-[2rem] shadow-sm" style="background-color: var(--card-bg);">
+                        <div class="flex items-center gap-4"><span>🔔</span><p style="color: var(--text-main);">${c.notifications}</p></div>
+                        <label class="switch"><input type="checkbox" ${user.notifications?'checked':''} onchange="toggleSetting('notifications')"><span class="slider"></span></label>
+                    </div>
+                    <div class="p-6 bg-white border-2 border-slate-50 rounded-[2rem] shadow-sm" style="background-color: var(--card-bg);">
+                        <div class="flex justify-between items-center mb-5"><div class="flex items-center gap-4"><span>🌍</span><p style="color: var(--text-main);">Language</p></div></div>
+                        <div class="flex gap-3">
+                            <button onclick="pickLang('en')" class="flex-1 py-3 rounded-2xl text-[10px] font-black border-2 ${lang==='en'?'bg-slate-900 text-white border-transparent':'border-slate-100 text-slate-400'}">ENGLISH</button>
+                            <button onclick="pickLang('ta')" class="flex-1 py-3 rounded-2xl text-[10px] font-black border-2 ${lang==='ta'?'bg-slate-900 text-white border-transparent':'border-slate-100 text-slate-400'}">தமிழ்</button>
+                        </div>
+                    </div>
+                    <div class="p-6 bg-white border-2 border-slate-50 rounded-[2rem] shadow-sm" style="background-color: var(--card-bg);">
+                        <div class="flex items-center gap-4 mb-5"><span>Aa</span><p style="color: var(--text-main);">${c.fontSize}</p></div>
+                        <div class="flex bg-slate-50 p-1.5 rounded-[1.5rem]" style="background-color: var(--input-bg);">
+                            <button onclick="updateFontSize('small')" class="flex-1 py-3 rounded-2xl text-[10px] font-black ${user.fontSize==='small'?'bg-white shadow-md text-cyan-500':'text-slate-400'}">S</button>
+                            <button onclick="updateFontSize('medium')" class="flex-1 py-3 rounded-2xl text-[10px] font-black ${user.fontSize==='medium'?'bg-white shadow-md text-cyan-500':'text-slate-400'}">M</button>
+                            <button onclick="updateFontSize('large')" class="flex-1 py-3 rounded-2xl text-[10px] font-black ${user.fontSize==='large'?'bg-white shadow-md text-cyan-500':'text-slate-400'}">L</button>
+                        </div>
+                    </div>
+                </div>`;
+        }
+
+        function renderHistory(container, c) {
+            container.innerHTML = `<div class="p-8 h-full flex flex-col text-left"><button onclick="setView('profile')" class="w-10 h-10 bg-slate-100 rounded-xl mb-6 flex items-center justify-center">🔙</button><h3 class="font-black text-3xl mb-10" style="color: var(--primary)">${c.history}</h3><div class="flex-1 flex flex-col items-center justify-center opacity-30 text-center"><span class="text-6xl mb-4">🚍</span><p class="font-bold">No history yet.</p></div></div>`;
+        }
+
+        function handleRegister() { const name = document.getElementById('reg-name').value; if(name.trim()){ user.name = name; doLogin(false); }}
+        function doLogin(guest) { if(guest){ user.name=lang==='ta'?"விருந்தினர்":"Guest"; } setView('home'); }
+        function doLogout() { currentView='login'; render(); }
+        function setView(v, nearby=false) { currentView=v; render(); if(v==='results' && nearby) renderResults(document.getElementById('app-content'), t[lang], true); }
+        function doGoogleLogin() { user.name="Google User"; doLogin(false); }
+        function toggleSetting(key) { user[key] = !user[key]; render(); }
+        function updateFontSize(size) { user.fontSize = size; render(); }
+        function performSearch() { startStop = document.getElementById('input-from').value; endStop = document.getElementById('input-to').value; if(startStop && endStop) { user.searches++; setView('results'); } }
+
+        function showSuggest(type) {
+            const input = document.getElementById(`input-${type}`);
+            const div = document.getElementById(`suggest-${type}`);
+            const val = input.value.toLowerCase();
+            const allStops = []; routesDataMaster.forEach(route => route.forEach(stop => allStops.push(stop)));
+            const filtered = [...new Set(allStops.filter(s => s.toLowerCase().includes(val)))].slice(0, 5);
+            if (filtered.length > 0) { div.classList.remove('hidden'); div.innerHTML = filtered.map(f => `<div onclick="fillSuggest('${type}', '${f}')" class="suggestion-item text-sm">${f}</div>`).join(''); } else div.classList.add('hidden');
+        }
+
+        function fillSuggest(type, val) { if (type==='from') startStop=val; else endStop=val; document.getElementById(`input-${type}`).value=val; document.getElementById(`suggest-${type}`).classList.add('hidden'); }
+
+        function initLiveMap() {
+            let coords = [13.0827, 80.2707];
+            if (startStop.toLowerCase().includes('nagercoil')) coords = [8.1833, 77.4119];
+            if (map) map.remove();
+            map = L.map('map', { zoomControl: false }).setView(coords, 14);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+            const busIcon = L.divIcon({ className: 'bus-icon', html: `<div class="pulse"></div><div class="bg-slate-900 p-2 rounded-xl border-2 border-white text-white font-black text-[10px] shadow-2xl flex items-center justify-center" style="width:36px; height:36px;">🚌</div>` });
+            L.marker([coords[0] + 0.003, coords[1] + 0.003], { icon: busIcon }).addTo(map);
+        }
+
+        render();
+    </script>
+</body>
+</html>
